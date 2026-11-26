@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Más de 500 grooves y 240 fills de batería para practicar, con partituras en PDF."><title>Biblioteca de Grooves para Bateristas</title>
+<meta name="description" content="Más de 500 grooves y 240 fills de batería para practicar, con partituras en PDF."><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#d9480f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Grooves"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png"><title>Biblioteca de Grooves para Bateristas</title>
 <style>
 :root{--bg:#f6f4ef;--fg:#1c1b19;--mut:#76716a;--card:#fff;--bd:#e2ddd3;--ac:#d9480f;--cell:#ebe7de;--k:#d9480f;--s:#1c7ed6;--h:#2f9e44;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15140f;--fg:#f1eee6;--mut:#a09a8e;--card:#201f19;--bd:#34322a;--ac:#ff7a3d;--cell:#2e2c25;--k:#ff7a3d;--s:#4dabf7;--h:#51cf66;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#15140f;--fg:#f1eee6;--mut:#a09a8e;--card:#201f19;--bd:#34322a;--ac:#ff7a3d;--cell:#2e2c25;--k:#ff7a3d;--s:#4dabf7;--h:#51cf66;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
+button,select{touch-action:manipulation}
+body{-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
 header{padding:20px 16px 8px;max-width:1000px;margin:auto}
@@ -50,7 +52,7 @@ input[type=range]{accent-color:var(--ac);width:130px}
 </style></head><body>
 <header><h1>🥁 Biblioteca de grooves</h1>
 <p>Más de 500 grooves y 240 fills para practicar. Elegí uno, escuchalo, cambiá el tempo y editá las notas tocando los cuadritos.</p></header>
-<div class="tabs"><button id="tg" class="on2">Grooves</button><button id="tf">Fills</button></div>
+<div class="tabs"><button id="tg" class="on2">Grooves</button><button id="tf">Fills</button><button id="ins" hidden>⬇ Instalar app</button><span id="ioh" class="hint" hidden>En iPhone: tocá Compartir y después Agregar a pantalla de inicio.</span></div>
 <div id="pl"><div class="in">
 <div class="bar"><div id="nm">Elegí un groove de la lista</div><span id="bi" style="color:var(--ac);font-weight:700"></span>
 <div class="bp"><button id="m" aria-label="menos">−</button><input id="bpm" type="range" min="40" max="220" value="100"><button id="p" aria-label="más">+</button><span id="bv">100</span><span style="color:var(--mut)">BPM</span></div>
@@ -216,7 +218,7 @@ $("big").onclick=e=>{
  if(s[i]!=".")b.classList.add("on");
 };
 // Audio
-let ac,nb,on=false,step=0,next=0,tm,bar=0,lap=0,fill=null;
+let ac,nb,on=false,step=0,next=0,tm,bar=0,lap=0,fill=null,wl=null;
 function init(){
  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();
   nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nb.getChannelData(0);
@@ -264,8 +266,8 @@ function mark(i,b){
  document.querySelectorAll("#big .cur").forEach(x=>x.classList.remove("cur"));
  document.querySelectorAll('#big [data-c="'+i+'"]').forEach(x=>x.classList.add("cur"));
 }
-function start(){if(!cur)return;init();on=true;step=0;bar=0;lap=0;next=ac.currentTime+.05;tm=setInterval(tick,25);$("pp").textContent="■ Parar"}
-function stop(){on=false;clearInterval(tm);$("pp").textContent="▶ Tocar";lbl();document.querySelectorAll("#big .cur").forEach(x=>x.classList.remove("cur"))}
+function start(){if(!cur)return;init();on=true;step=0;bar=0;lap=0;next=ac.currentTime+.05;tm=setInterval(tick,25);$("pp").textContent="■ Parar";if(navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>wl=l).catch(()=>{})}
+function stop(){on=false;clearInterval(tm);$("pp").textContent="▶ Tocar";lbl();if(wl){wl.release().catch(()=>{});wl=null}document.querySelectorAll("#big .cur").forEach(x=>x.classList.remove("cur"))}
 $("pp").onclick=()=>on?stop():start();
 function setB(v){bpm=Math.max(40,Math.min(220,v));$("bpm").value=bpm;$("bv").textContent=bpm}
 $("bpm").oninput=e=>setB(+e.target.value);
@@ -387,5 +389,13 @@ $("fpk").onclick=()=>{
  const g=cur.st==16?cur:G[0],L=+$("fdur").value,l=F.filter(f=>!L||f.L==L);
  run(()=>pages(l.map(f=>({t:nm(g)+" + "+fnm(f)+"  ·  "+FD[f.L]+"  ·  "+bpm+" BPM",P:[g,merge(g,f)]}))),"pack-fills-"+l.length+".pdf");
 };
+// App
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+let ip=null;
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();ip=e;$("ins").hidden=false});
+$("ins").onclick=async()=>{if(!ip)return;ip.prompt();try{await ip.userChoice}catch(e){}ip=null;$("ins").hidden=true};
+addEventListener("appinstalled",()=>{$("ins").hidden=true});
+if(/iphone|ipad/i.test(navigator.userAgent)&&!(matchMedia("(display-mode:standalone)").matches||navigator.standalone))$("ioh").hidden=false;
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&on&&navigator.wakeLock)navigator.wakeLock.request("screen").then(l=>wl=l).catch(()=>{})});
 filt();pick(G[0]);
 </script></body></html>
